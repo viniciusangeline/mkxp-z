@@ -108,23 +108,31 @@ void main()
 			if (float(i) >= lightN)
 				break;
 			vec3 toL = lightP[i].xyz - v_world;
-			float dist = length(toL);
+			// "volume" light (flag +16 in lightC.w, set by Model.set_lights' 10th value): the vertical distance counts only 30%, so a
+			// tall hill/wall/house near the light is lit over its whole height by its HORIZONTAL distance instead of being cut at
+			// the top; and the facing wrap is wider so side faces and the far floor are never black inside the radius.
+			float cw = lightC[i].w;
+			bool vol = cw >= 16.0;
+			if (vol)
+				cw -= 16.0;
+			float dist = vol ? length(vec3(toL.x, toL.y * 0.3, toL.z)) : length(toL);
 			float a = clamp(1.0 - dist / lightP[i].w, 0.0, 1.0);
-			float steps = floor(lightC[i].w);
+			float steps = floor(cw);
 			if (steps > 0.5)
 			{
 				// stepped falloff (HGSS / BW look): quantised in `steps` levels, the transition between two levels is
 				// softened over a band of width `soft` so the rings do not look like hard geometric stripes
 				float q = a * steps;
 				float lv = floor(q);
-				float w = max(fract(lightC[i].w) * 0.5, 0.001);
+				float w = max(fract(cw) * 0.5, 0.001);
 				a = (lv + smoothstep(0.5 - w, 0.5 + w, q - lv)) / steps;
 			}
 			else
 				a = a * a * (3.0 - 2.0 * a);
 			// facing: a surface turned away from the lamp (the front of a house with the lamp behind it) gets no light;
 			// a little wrap keeps a ground-level lamp lighting the floor around it
-			float facing = clamp(dot(N, toL / max(dist, 0.001)) * 0.8 + 0.3, 0.0, 1.0);
+			float nl = dot(N, toL / max(length(toL), 0.001));
+			float facing = vol ? clamp(nl * 0.45 + 0.6, 0.0, 1.0) : clamp(nl * 0.8 + 0.3, 0.0, 1.0);
 			lit += lightC[i].rgb * (a * facing);
 		}
 	}

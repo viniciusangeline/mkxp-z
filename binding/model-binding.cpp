@@ -506,6 +506,12 @@ RB_METHOD(modelSceneLights) {
   return Qtrue;
 }
 
+/* Model.scene_volume?: Model.set_lights accepts a 10th value per light (volume light: tall things lit by horizontal distance). */
+RB_METHOD(modelSceneVolume) {
+  RB_UNUSED_PARAM;
+  return Qtrue;
+}
+
 /* Model.scene_additive?: Model#draw accepts flags bit 1 (additive light sprite, depth tested, no depth write) and the
  * point lights are face-aware (N.L). */
 RB_METHOD(modelSceneAdditive) {
@@ -578,7 +584,9 @@ RB_METHOD(modelSetLights) {
       if (steps > 8.f) steps = 8.f;
       if (soft < 0.f) soft = 0.f;
       if (soft > 0.99f) soft = 0.99f;
-      col[i * 4 + 3] = steps + soft;
+      /* optional 10th value: volume (>0.5) = vertical distance counts 30% and the facing wrap is wider (shader: +16 in .w) */
+      float vol = (RARRAY_LEN(l) >= 10 && NUM2DBL(rb_ary_entry(l, 9)) > 0.5) ? 16.f : 0.f;
+      col[i * 4 + 3] = steps + soft + vol;
     }
     if (pos[i * 4 + 3] < 1.f)
       pos[i * 4 + 3] = 1.f;   /* radius 0 would divide by zero in the shader */
@@ -625,6 +633,7 @@ void modelBindingInit() {
   rb_define_singleton_method(klass, "scene_effects?", RUBY_METHOD_FUNC(modelSceneEffects), -1);
   rb_define_singleton_method(klass, "scene_lights?", RUBY_METHOD_FUNC(modelSceneLights), -1);
   rb_define_singleton_method(klass, "scene_additive?", RUBY_METHOD_FUNC(modelSceneAdditive), -1);
+  rb_define_singleton_method(klass, "scene_volume?", RUBY_METHOD_FUNC(modelSceneVolume), -1);
   rb_define_singleton_method(klass, "scene_grade?", RUBY_METHOD_FUNC(modelSceneGrade), -1);
   rb_define_singleton_method(klass, "set_grade", RUBY_METHOD_FUNC(modelSetGrade), -1);
   rb_define_singleton_method(klass, "set_lights", RUBY_METHOD_FUNC(modelSetLights), -1);
