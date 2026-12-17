@@ -944,6 +944,25 @@ void Model::setSceneLights(int n, const float *pos, const float *col)
 	}
 }
 
+/* Water reflections: shared by all draws with flag bit 4, set from Ruby once per frame */
+struct SceneReflection
+{
+	Bitmap *mask;
+	float camYawDeg, focusX, focusZ;
+
+	SceneReflection() : mask(0), camYawDeg(0.f), focusX(0.f), focusZ(0.f) {}
+};
+
+static SceneReflection sceneReflection;
+
+void Model::setReflection(Bitmap *mask, float camYawDeg, float focusX, float focusZ)
+{
+	sceneReflection.mask = mask;
+	sceneReflection.camYawDeg = camYawDeg;
+	sceneReflection.focusX = focusX;
+	sceneReflection.focusZ = focusZ;
+}
+
 struct SceneGrade
 {
 	float a[4];
@@ -1137,6 +1156,11 @@ void Model::draw(const RenderParams &r)
 	if (!scene.active)
 		return;
 
+	/* flags bit 4 (16): water reflection of this model. Without a usable mask there is nothing to draw. */
+	const bool reflection = (r.flags & 16) != 0;
+	if (reflection && (!sceneReflection.mask || sceneReflection.mask->isDisposed()))
+		return;
+
 	/* Same camera math as the Ruby DSOverworld::Camera */
 	const float pitch = r.pitchDeg * kPi / 180.f;
 	const float sinP = sinf(pitch);
@@ -1165,6 +1189,19 @@ void Model::draw(const RenderParams &r)
 		shader.setGrade(sceneGrade.a, sceneGrade.b, (r.flags & 3) == 0);
 	}
 	shader.setPlacement(r.posX, r.posY, r.posZ, r.scale, sinf(yaw), cosf(yaw));
+	if (reflection)
+	{
+		const float maskYaw = sceneReflection.camYawDeg * kPi / 180.f;
+		const float a[4] = { 1.f, r.reflShift, r.reflPlane, 0.f };
+		const float b[4] = { 1.f, sinf(maskYaw), cosf(maskYaw), g0 };
+		const float c[4] = { sceneReflection.focusX, sceneReflection.focusZ, r.reflPlane, r.reflCode };
+		const float d[4] = { (float) sceneReflection.mask->width(), (float) sceneReflection.mask->height(),
+		                     r.reflAmp, r.reflPhase };
+		shader.setReflection(a, b, c, d);
+		shader.setReflectionMask(sceneReflection.mask->getGLTypes().tex);
+	}
+	else
+		shader.setReflectionOff();
 
 	if (p->poseDirty)
 	{
@@ -1207,7 +1244,7 @@ void Model::draw(const RenderParams &r)
 	{
 		ModelMaterial &m = p->mats[i];
 
-		if (!m.visible || m.indexCount == 0)
+		if (!m.visible || m.indexCount == 0 || (reflection && m.depthOnly))
 			continue;
 
 		int alphaMode = 0;

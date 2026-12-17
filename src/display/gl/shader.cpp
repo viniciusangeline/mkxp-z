@@ -795,7 +795,9 @@ ModelShader::ModelShader()
     : ready(false),
       u_camA(-1), u_camB(-1), u_tgt(-1), u_modelA(-1), u_yaw(-1), u_camYaw(-1),
       u_matColor(-1), u_useTexture(-1), u_uvXf(-1),
-      u_tone(-1), u_opacity(-1), u_additive(-1), u_alphaMode(-1), u_lightN(-1), u_gradeA(-1), u_gradeB(-1)
+      u_tone(-1), u_opacity(-1), u_additive(-1), u_alphaMode(-1),
+      u_reflA(-1), u_reflB(-1), u_reflC(-1), u_reflD(-1), u_reflMask(-1),
+      u_lightN(-1), u_gradeA(-1), u_gradeB(-1)
 {
 	for (int i = 0; i < 8; ++i)
 		u_lightP[i] = u_lightC[i] = -1;
@@ -823,6 +825,11 @@ void ModelShader::ensureInit()
 	GET_U(opacity);
 	GET_U(additive);
 	GET_U(alphaMode);
+	GET_U(reflA);
+	GET_U(reflB);
+	GET_U(reflC);
+	GET_U(reflD);
+	GET_U(reflMask);
 	GET_U(lightN);
 	GET_U(gradeA);
 	GET_U(gradeB);
@@ -894,6 +901,26 @@ void ModelShader::setEffects(const float tone[4], float opacity, bool additive)
 void ModelShader::setAlphaMode(int mode)
 {
 	gl.Uniform1f(u_alphaMode, (float) mode);
+}
+
+void ModelShader::setReflection(const float a[4], const float b[4], const float c[4], const float d[4])
+{
+	gl.Uniform4f(u_reflA, a[0], a[1], a[2], a[3]);
+	gl.Uniform4f(u_reflB, b[0], b[1], b[2], b[3]);
+	gl.Uniform4f(u_reflC, c[0], c[1], c[2], c[3]);
+	gl.Uniform4f(u_reflD, d[0], d[1], d[2], d[3]);
+}
+
+void ModelShader::setReflectionOff()
+{
+	gl.Uniform4f(u_reflA, 0.f, 0.f, 0.f, 0.f);
+	gl.Uniform4f(u_reflB, 0.f, 0.f, 0.f, 0.f);
+	gl.Uniform1i(u_reflMask, 1);   /* its own unit even when unused: two samplers never share one by accident */
+}
+
+void ModelShader::setReflectionMask(TEX::ID tex)
+{
+	setTexUniform(u_reflMask, 1, tex);
 }
 
 void ModelShader::setMaterial(bool useTexture, const float color[4])

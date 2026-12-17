@@ -374,6 +374,10 @@ public:
 	void setLights(int n, const float *pos, const float *col);
 	/* night grade: a = (tint rgb, amount), b = (floor, contrast, saturation, shadow lift); on = false switches it off for this draw */
 	void setGrade(const float a[4], const float b[4], bool on);
+	/* water reflection draw: a = vertex (on, shift, plane, -), b/c/d = fragment (see model.frag) */
+	void setReflection(const float a[4], const float b[4], const float c[4], const float d[4]);
+	void setReflectionOff();
+	void setReflectionMask(TEX::ID tex);
 
 	enum { MAX_LIGHTS = 8 };
 
@@ -381,6 +385,7 @@ private:
 	bool ready;
 	GLint u_camA, u_camB, u_tgt, u_modelA, u_yaw, u_camYaw, u_matColor, u_useTexture, u_uvXf;
 	GLint u_tone, u_opacity, u_additive, u_alphaMode;
+	GLint u_reflA, u_reflB, u_reflC, u_reflD, u_reflMask;
 	GLint u_lightP[8], u_lightC[8], u_lightN, u_gradeA, u_gradeB;
 };
 

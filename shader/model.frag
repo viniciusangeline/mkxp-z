@@ -19,8 +19,14 @@ uniform float lightN;      // number of lights in use (0 = none)
 uniform vec4 gradeA;       // night grade: rgb = ambient tint (multiplies), w = amount 0..1 (0 = off)
 uniform vec4 gradeB;       // x = visibility floor (fraction of albedo*tint), y = contrast, z = saturation, w = shadow lift
 
+uniform sampler2D reflMask; // water reflection draw: one texel per map tile, alpha > 0 = reflective, red = water level code
+uniform vec4 reflB;        // x = 1 on, y = sin(camera yaw), z = cos(camera yaw), w = camera g0
+uniform vec4 reflC;        // xy = focus point (map px), z = water plane height (world y), w = water level code (0..255)
+uniform vec4 reflD;        // xy = mask size (tiles), z = ripple amplitude (texture u units), w = ripple phase
+
 varying vec2 v_texCoord;
 varying vec3 v_world;
+varying vec3 v_mirror;
 
 const vec3 lumaF = vec3(.299, .587, .114);
 
@@ -38,7 +44,24 @@ float dither4(vec2 a)
 
 void main()
 {
-	vec4 frag = (useTexture > 0.5) ? texture2D(texture, v_texCoord) : matColor;
+	vec2 tc = v_texCoord;
+	if (reflB.x > 0.5)
+	{
+		// the point of the water plane behind this pixel, back in map pixels: only reflective water of the same level shows it
+		float t = (camA.w - reflC.z) / max(camA.w - v_mirror.y, 1.0);
+		float qx = v_mirror.x * t;
+		float qz = reflB.w + (v_mirror.z - reflB.w) * t;
+		vec2 mp = vec2(qx * reflB.z - qz * reflB.y, qx * reflB.y + qz * reflB.z) + reflC.xy;
+		vec2 muv = (floor(mp / 32.0) + 0.5) / reflD.xy;
+		if (muv.x < 0.0 || muv.y < 0.0 || muv.x > 1.0 || muv.y > 1.0)
+			discard;
+		vec4 mk = texture2D(reflMask, muv);
+		if (mk.a < 0.5 || abs(mk.r * 255.0 - reflC.w) > 0.5)
+			discard;
+		tc.x += reflD.z * sin(mp.y * 0.45 + reflD.w);   // ripple: rows of the image slide sideways
+	}
+
+	vec4 frag = (useTexture > 0.5) ? texture2D(texture, tc) : matColor;
 
 	if (additive > 0.5)
 	{

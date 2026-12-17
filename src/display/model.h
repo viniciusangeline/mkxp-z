@@ -66,6 +66,11 @@ public:
 		 * wins the tie instead of being rejected). Bit 1: additive light sprite (depth tested, no depth write, colour
 		 * added with texture alpha * opacity; tone and lights are not applied). */
 		int flags;
+		/* Flag bit 4 (16) = water reflection of this model (see setReflection):
+		 * vertical shift of the mirrored image, height of the water plane (same
+		 * space as posY), level code of that water in the mask, ripple amplitude
+		 * (texture u units) and ripple phase (radians). */
+		float reflShift, reflPlane, reflCode, reflAmp, reflPhase;
 	};
 
 	/* Accepts Wavefront OBJ text, or a glTF 2.0 file (.glb bytes, or .gltf
@@ -120,6 +125,11 @@ public:
 	 * pos = (x, y, z, radius) in the same space as RenderParams::pos*, and
 	 * col = (r, g, b, 0) with the intensity already multiplied in. n = 0 clears. */
 	static void setSceneLights(int n, const float *pos, const float *col);
+	/* Water reflections (draws with flag bit 4). mask = one texel per 32 px map
+	 * tile: alpha > 0 where the water reflects, red = level code. focusX/Z = map
+	 * pixel the camera looks at, camYawDeg = camera yaw. NULL switches them off.
+	 * The caller keeps the bitmap alive. */
+	static void setReflection(Bitmap *mask, float camYawDeg, float focusX, float focusZ);
 	/* night grade: a = (tint rgb, amount), b = (floor, contrast, saturation, shadow lift); amount 0 = off */
 	static void setSceneGrade(const float a[4], const float b[4]);
 

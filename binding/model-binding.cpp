@@ -385,16 +385,18 @@ static Model::RenderParams parseRenderParams(VALUE params) {
              "(optional 13th: camera yaw in degrees, applied by the shader; "
              "optional 14th: opacity 0..1; optional 15th-18th: tone "
              "red, green, blue (-255..255) and gray (0..255); "
-             "optional 19th: flags, bit 0 = depth test LEQUAL)");
+             "optional 19th: flags, bit 0 = depth test LEQUAL; "
+             "optional 20th-24th (flags bit 4, reflection): shift, "
+             "water plane, level code, ripple amplitude, ripple phase)");
 
-  double v[19];
+  double v[24];
   for (int i = 0; i < 12; ++i)
     v[i] = NUM2DBL(rb_ary_entry(params, i));
   /* Optional numbers: absent = old behaviour (no camera yaw, opaque, no tone). */
   const long n = RARRAY_LEN(params);
   v[12] = n > 12 ? NUM2DBL(rb_ary_entry(params, 12)) : 0.0;
   v[13] = n > 13 ? NUM2DBL(rb_ary_entry(params, 13)) : 1.0;
-  for (int i = 14; i < 19; ++i)
+  for (int i = 14; i < 24; ++i)
     v[i] = n > i ? NUM2DBL(rb_ary_entry(params, i)) : 0.0;
 
   Model::RenderParams rp;
@@ -417,6 +419,11 @@ static Model::RenderParams parseRenderParams(VALUE params) {
   rp.toneB    = (float) v[16];
   rp.toneGray = (float) v[17];
   rp.flags    = (int) v[18];
+  rp.reflShift = (float) v[19];
+  rp.reflPlane = (float) v[20];
+  rp.reflCode  = (float) v[21];
+  rp.reflAmp   = (float) v[22];
+  rp.reflPhase = (float) v[23];
 
   return rp;
 }
@@ -595,6 +602,30 @@ RB_METHOD(modelSetLights) {
   return Qnil;
 }
 
+/* Model.scene_reflection? -> this engine knows draw flag bit 4 and Model.set_reflection */
+RB_METHOD(modelSceneReflection) {
+  RB_UNUSED_PARAM;
+  return Qtrue;
+}
+
+/* Model.set_reflection(mask_bitmap_or_nil, cam_yaw_deg = 0, focus_x = 0, focus_z = 0)
+ * The mask has one pixel per 32 px map tile: alpha > 0 = reflective water, red = level code. */
+RB_METHOD(modelSetReflection) {
+  VALUE bmpObj = Qnil;
+  double camYaw = 0.0, focusX = 0.0, focusZ = 0.0;
+  rb_get_args(argc, argv, "o|fff", &bmpObj, &camYaw, &focusX, &focusZ RB_ARG_END);
+
+  Bitmap *bmp = NIL_P(bmpObj) ? 0 : getPrivateDataCheck<Bitmap>(bmpObj, BitmapType);
+  if (bmp && (bmp->isDisposed() || bmp->isMega()))
+    bmp = 0;
+
+  /* keep the Ruby object alive while the engine holds the pointer */
+  rb_iv_set(self, "@reflection_mask", bmp ? bmpObj : Qnil);
+  Model::setReflection(bmp, (float) camYaw, (float) focusX, (float) focusZ);
+
+  return Qnil;
+}
+
 RB_METHOD(modelSceneActive) {
   RB_UNUSED_PARAM;
   return Model::sceneActive() ? Qtrue : Qfalse;
@@ -623,6 +654,8 @@ void modelBindingInit() {
   _rb_define_method(klass, "set_depth_only", modelSetDepthOnly);
   _rb_define_method(klass, "translucent?", modelTranslucent);
   rb_define_singleton_method(klass, "scene_translucent?", RUBY_METHOD_FUNC(modelSceneTranslucent), -1);
+  rb_define_singleton_method(klass, "scene_reflection?", RUBY_METHOD_FUNC(modelSceneReflection), -1);
+  rb_define_singleton_method(klass, "set_reflection", RUBY_METHOD_FUNC(modelSetReflection), -1);
   _rb_define_method(klass, "render", modelRender);
   _rb_define_method(klass, "draw", modelDraw);
   rb_define_singleton_method(klass, "begin_scene", RUBY_METHOD_FUNC(modelBeginScene), -1);
