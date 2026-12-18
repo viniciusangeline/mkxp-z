@@ -1233,7 +1233,7 @@ void Model::draw(const RenderParams &r)
 	 * depth tested but not written. Neither: the legacy single pass (alpha cutout at 0.5). */
 	const bool splitOpaque = (r.flags & 4) != 0;
 	const bool translucentPass = (r.flags & 8) != 0;
-	if (translucentPass && !additive)
+	if ((translucentPass || reflection) && !additive)
 	{
 		glState.blendMode.set(BlendNormal);
 		glState.blend.set(true);
@@ -1285,7 +1285,7 @@ void Model::draw(const RenderParams &r)
 	if (depthEqual)
 		gl.DepthFunc(GL_LESS);
 
-	if (additive || translucentPass)
+	if (additive || translucentPass || reflection)
 	{
 		gl.DepthMask(GL_TRUE);
 		glState.blend.set(false);

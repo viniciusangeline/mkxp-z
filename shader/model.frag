@@ -78,6 +78,8 @@ void main()
 	{
 		if (frag.a < 0.5)
 			discard;
+		if (reflB.x > 0.5)
+			blendOut = true;   // reflection: alpha blended (opacity = strength), not screen-door dithered
 	}
 	else if (alphaMode < 1.5)
 	{
