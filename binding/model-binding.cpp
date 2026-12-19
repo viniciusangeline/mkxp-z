@@ -608,12 +608,18 @@ RB_METHOD(modelSceneReflection) {
   return Qtrue;
 }
 
-/* Model.set_reflection(mask_bitmap_or_nil, cam_yaw_deg = 0, focus_x = 0, focus_z = 0)
- * The mask has one pixel per 32 px map tile: alpha > 0 = reflective water, red = level code. */
+/* Model.scene_reflection_res? -> set_reflection takes a 5th argument: mask texels per tile */
+RB_METHOD(modelSceneReflectionRes) {
+  RB_UNUSED_PARAM;
+  return Qtrue;
+}
+
+/* Model.set_reflection(mask_bitmap_or_nil, cam_yaw_deg = 0, focus_x = 0, focus_z = 0, res = 1)
+ * The mask has res x res pixels per 32 px map tile (default 1): alpha > 0 = reflective water, red = level code. */
 RB_METHOD(modelSetReflection) {
   VALUE bmpObj = Qnil;
-  double camYaw = 0.0, focusX = 0.0, focusZ = 0.0;
-  rb_get_args(argc, argv, "o|fff", &bmpObj, &camYaw, &focusX, &focusZ RB_ARG_END);
+  double camYaw = 0.0, focusX = 0.0, focusZ = 0.0, res = 1.0;
+  rb_get_args(argc, argv, "o|ffff", &bmpObj, &camYaw, &focusX, &focusZ, &res RB_ARG_END);
 
   Bitmap *bmp = NIL_P(bmpObj) ? 0 : getPrivateDataCheck<Bitmap>(bmpObj, BitmapType);
   if (bmp && (bmp->isDisposed() || bmp->isMega()))
@@ -621,7 +627,7 @@ RB_METHOD(modelSetReflection) {
 
   /* keep the Ruby object alive while the engine holds the pointer */
   rb_iv_set(self, "@reflection_mask", bmp ? bmpObj : Qnil);
-  Model::setReflection(bmp, (float) camYaw, (float) focusX, (float) focusZ);
+  Model::setReflection(bmp, (float) camYaw, (float) focusX, (float) focusZ, (float) res);
 
   return Qnil;
 }
@@ -655,6 +661,7 @@ void modelBindingInit() {
   _rb_define_method(klass, "translucent?", modelTranslucent);
   rb_define_singleton_method(klass, "scene_translucent?", RUBY_METHOD_FUNC(modelSceneTranslucent), -1);
   rb_define_singleton_method(klass, "scene_reflection?", RUBY_METHOD_FUNC(modelSceneReflection), -1);
+  rb_define_singleton_method(klass, "scene_reflection_res?", RUBY_METHOD_FUNC(modelSceneReflectionRes), -1);
   rb_define_singleton_method(klass, "set_reflection", RUBY_METHOD_FUNC(modelSetReflection), -1);
   _rb_define_method(klass, "render", modelRender);
   _rb_define_method(klass, "draw", modelDraw);

@@ -20,9 +20,9 @@ uniform vec4 gradeA;       // night grade: rgb = ambient tint (multiplies), w = 
 uniform vec4 gradeB;       // x = visibility floor (fraction of albedo*tint), y = contrast, z = saturation, w = shadow lift
 
 uniform sampler2D reflMask; // water reflection draw: one texel per map tile, alpha > 0 = reflective, red = water level code
-uniform vec4 reflB;        // x = 1 on, y = sin(camera yaw), z = cos(camera yaw), w = camera g0
+uniform vec4 reflB;        // x = mask texels per tile (1, 2, 4...; > 0.5 = on), y = sin(camera yaw), z = cos(camera yaw), w = camera g0
 uniform vec4 reflC;        // xy = focus point (map px), z = water plane height (world y), w = water level code (0..255)
-uniform vec4 reflD;        // xy = mask size (tiles), z = ripple amplitude (texture u units), w = ripple phase
+uniform vec4 reflD;        // xy = mask size (texels), z = ripple amplitude (texture u units), w = ripple phase
 
 varying vec2 v_texCoord;
 varying vec3 v_world;
@@ -52,7 +52,7 @@ void main()
 		float qx = v_mirror.x * t;
 		float qz = reflB.w + (v_mirror.z - reflB.w) * t;
 		vec2 mp = vec2(qx * reflB.z - qz * reflB.y, qx * reflB.y + qz * reflB.z) + reflC.xy;
-		vec2 muv = (floor(mp / 32.0) + 0.5) / reflD.xy;
+		vec2 muv = (floor(mp * reflB.x / 32.0) + 0.5) / reflD.xy;   // reflB.x texels per tile: 1 = one per tile, 4 = 4x4 per tile (covered parts cut out)
 		if (muv.x < 0.0 || muv.y < 0.0 || muv.x > 1.0 || muv.y > 1.0)
 			discard;
 		vec4 mk = texture2D(reflMask, muv);

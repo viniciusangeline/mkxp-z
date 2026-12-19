@@ -948,15 +948,16 @@ void Model::setSceneLights(int n, const float *pos, const float *col)
 struct SceneReflection
 {
 	Bitmap *mask;
-	float camYawDeg, focusX, focusZ;
+	float camYawDeg, focusX, focusZ, res;
 
-	SceneReflection() : mask(0), camYawDeg(0.f), focusX(0.f), focusZ(0.f) {}
+	SceneReflection() : mask(0), camYawDeg(0.f), focusX(0.f), focusZ(0.f), res(1.f) {}
 };
 
 static SceneReflection sceneReflection;
 
-void Model::setReflection(Bitmap *mask, float camYawDeg, float focusX, float focusZ)
+void Model::setReflection(Bitmap *mask, float camYawDeg, float focusX, float focusZ, float res)
 {
+	sceneReflection.res = res < 1.f ? 1.f : res;
 	sceneReflection.mask = mask;
 	sceneReflection.camYawDeg = camYawDeg;
 	sceneReflection.focusX = focusX;
@@ -1193,7 +1194,7 @@ void Model::draw(const RenderParams &r)
 	{
 		const float maskYaw = sceneReflection.camYawDeg * kPi / 180.f;
 		const float a[4] = { 1.f, r.reflShift, r.reflPlane, 0.f };
-		const float b[4] = { 1.f, sinf(maskYaw), cosf(maskYaw), g0 };
+		const float b[4] = { sceneReflection.res, sinf(maskYaw), cosf(maskYaw), g0 };
 		const float c[4] = { sceneReflection.focusX, sceneReflection.focusZ, r.reflPlane, r.reflCode };
 		const float d[4] = { (float) sceneReflection.mask->width(), (float) sceneReflection.mask->height(),
 		                     r.reflAmp, r.reflPhase };
